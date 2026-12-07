@@ -1,0 +1,28 @@
+# APEX Care Hospital — AWS Architecture
+
+```mermaid
+flowchart TD
+    U[Patient / Browser] --> S3[Amazon S3 Frontend]
+    U --> ALB[Application Load Balancer]
+    ALB --> EC2[Amazon EC2 Backend]
+    EC2 --> RDS[Amazon RDS MySQL]
+    EC2 --> AI[Google Gemini API]
+    EC2 --> CW[Amazon CloudWatch]
+    ASG[Auto Scaling Group] --> EC2
+
+
+
+☁️ AWS Services & Cloud Architecture
+
+- Amazon EC2 — Backend application hosting
+- Amazon S3 — Frontend static website hosting
+- Amazon RDS (MySQL) — Relational database management
+- Application Load Balancer (ALB) — Incoming traffic distribution
+- Auto Scaling Group (ASG) — Automatic EC2 instance capacity management
+- Amazon CloudWatch — Application monitoring and log management
+- AWS IAM — Identity and access management
+- Amazon VPC — Network isolation and infrastructure security
+
+🤖 AI Integration
+
+Google Gemini API powers the application's AI chat assistant, integrated through the backend to provide AI-powered responses to users.
