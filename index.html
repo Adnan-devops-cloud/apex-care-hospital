@@ -1,0 +1,294 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APEX Care Hospital | Appointments</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f4f7fb}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#12345a;color:white;padding:26px 6%}
+header h1{margin:0 0 6px;font-size:28px}
+header p{margin:0;color:#d9e8f8}
+main{width:min(1000px,92%);margin:28px auto;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+section{background:white;padding:22px;border-radius:12px;box-shadow:0 3px 14px #13294b12}
+h2{margin:0 0 16px;font-size:20px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:7px;font:inherit}
+textarea{min-height:75px}
+button{margin-top:14px;padding:11px 16px;border:0;border-radius:7px;background:#1266c5;color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#475569}
+button:disabled{opacity:.6}
+.status{margin-top:12px;padding:10px;border-radius:7px;background:#eef4fb;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.muted{color:#64748b;font-size:13px}
+.doctor{padding:10px 0;border-bottom:1px solid #e2e8f0}
+footer{text-align:center;padding:18px;color:#64748b;font-size:12px}
+#apexAiLauncher{position:fixed;right:22px;bottom:22px;z-index:1000;margin:0;border-radius:999px;padding:15px 20px;box-shadow:0 5px 20px #0b254555;background:#12345a}
+#apexAiPanel{position:fixed;right:22px;bottom:88px;z-index:1001;width:min(370px,calc(100vw - 28px));height:min(520px,calc(100vh - 125px));background:#fff;border:1px solid #dbe4ef;border-radius:16px;box-shadow:0 12px 40px #0b254533;display:none;overflow:hidden;flex-direction:column}
+#apexAiPanel.open{display:flex}
+.apex-ai-header{background:#12345a;color:#fff;padding:15px 16px;display:flex;align-items:center;justify-content:space-between}
+.apex-ai-header strong{display:block;font-size:16px}
+.apex-ai-header small{color:#d9e8f8}
+#apexAiClose{margin:0;padding:5px 10px;background:transparent;color:#fff;font-size:22px}
+#apexAiMessages{flex:1;overflow-y:auto;padding:14px;background:#f7f9fc}
+.apex-ai-message{max-width:88%;padding:10px 12px;margin:0 0 11px;border-radius:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.apex-ai-message.bot{background:#e8eef7;color:#172033}
+.apex-ai-message.user{background:#1266c5;color:#fff;margin-left:auto}
+#apexAiForm{display:flex;gap:8px;padding:11px;border-top:1px solid #e2e8f0}
+#apexAiInput{min-width:0;flex:1}
+#apexAiSend{margin:0;padding:0 15px}
+.apex-ai-note{padding:0 12px 9px;color:#64748b;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+<h1>APEX Care Hospital</h1>
+<p>Find a department, choose a doctor, and request an appointment.</p>
+</header>
+
+<main>
+<section>
+<h2>Departments</h2>
+<div id="departments" class="muted">Loading departments…</div>
+<h2 style="margin-top:22px">Doctors</h2>
+<div id="doctors" class="muted">Loading doctors…</div>
+<div id="catalogStatus" class="status">Connecting to hospital services…</div>
+</section>
+
+<section>
+<h2>Book an appointment</h2>
+<form id="bookingForm">
+<label for="patient_name">Patient name</label>
+<input id="patient_name" required maxlength="150">
+<label for="email">Email</label>
+<input id="email" type="email" required maxlength="255">
+<label for="doctor_id">Doctor</label>
+<select id="doctor_id" required><option value="">Loading doctors…</option></select>
+<label for="appointment_date">Appointment date and time</label>
+<input id="appointment_date" type="datetime-local" required>
+<label for="reason">Reason for visit</label>
+<textarea id="reason" maxlength="2000"></textarea>
+<button id="bookButton" type="submit">Book appointment</button>
+</form>
+<div id="bookingStatus" class="status">Use test details only while this demo uses HTTP.</div>
+</section>
+
+<section>
+<h2>Find or cancel an appointment</h2>
+<form id="lookupForm">
+<label for="lookupEmail">Email used for booking</label>
+<input id="lookupEmail" type="email" required>
+<button type="submit">Find appointments</button>
+</form>
+<div id="appointments" class="status">No search performed yet.</div>
+</section>
+</main>
+
+<footer>APEX Care Hospital demo. Do not enter real patient or confidential health information.</footer>
+
+<section id="apexAiPanel" aria-label="APEX AI assistant" aria-hidden="true">
+<div class="apex-ai-header">
+<div><strong>APEX AI Assistant</strong><small>Powered by Gemini</small></div>
+<button id="apexAiClose" type="button">×</button>
+</div>
+<div id="apexAiMessages" aria-live="polite">
+<div class="apex-ai-message bot">Hello! I'm the APEX AI assistant. How can I help you today?</div>
+</div>
+<form id="apexAiForm">
+<input id="apexAiInput" maxlength="2000" placeholder="Ask a question…" autocomplete="off" required>
+<button id="apexAiSend" type="submit">Send</button>
+</form>
+<div class="apex-ai-note">Demo assistant. Do not share personal or confidential medical information.</div>
+</section>
+<button id="apexAiLauncher" type="button">Ask APEX AI</button>
+
+<script>
+const API_BASE="http://APEX-ALB-1387948051.ap-south-1.elb.amazonaws.com";
+
+const departmentsEl=document.getElementById("departments");
+const doctorsEl=document.getElementById("doctors");
+const doctorSelect=document.getElementById("doctor_id");
+const catalogStatus=document.getElementById("catalogStatus");
+
+async function api(path,options={}){
+const response=await fetch(`${API_BASE}${path}`,{
+...options,
+headers:{"Content-Type":"application/json",...(options.headers||{})}
+});
+const raw=await response.text();
+let data;
+try{data=raw?JSON.parse(raw):null}catch{data=raw}
+if(!response.ok){
+const message=data&&data.message?data.message:(typeof data==="string"?data:response.statusText);
+throw new Error(`HTTP ${response.status}: ${message}`);
+}
+return data;
+}
+
+function showError(element,error){
+element.textContent=`Could not complete request: ${error.message}. Check the API connection and try again.`;
+}
+
+async function loadCatalog(){
+try{
+const [departments,doctors]=await Promise.all([
+api("/api/departments"),
+api("/api/doctors")
+]);
+departmentsEl.innerHTML="";
+departments.forEach(item=>{
+const div=document.createElement("div");
+div.className="doctor";
+div.textContent=item.name;
+departmentsEl.appendChild(div);
+});
+doctorsEl.innerHTML="";
+doctorSelect.innerHTML='<option value="">Select a doctor</option>';
+doctors.forEach(item=>{
+const div=document.createElement("div");
+div.className="doctor";
+div.textContent=`${item.name} — ${item.specialization}`;
+doctorsEl.appendChild(div);
+const option=document.createElement("option");
+option.value=item.id;
+option.textContent=`${item.name} — ${item.specialization}`;
+doctorSelect.appendChild(option);
+});
+catalogStatus.textContent=`Connected. Loaded ${departments.length} departments and ${doctors.length} doctors.`;
+}catch(error){
+departmentsEl.textContent="Unable to load departments.";
+doctorsEl.textContent="Unable to load doctors.";
+doctorSelect.innerHTML='<option value="">Doctors unavailable</option>';
+showError(catalogStatus,error);
+}
+}
+
+document.getElementById("bookingForm").addEventListener("submit",async event=>{
+event.preventDefault();
+const button=document.getElementById("bookButton");
+const status=document.getElementById("bookingStatus");
+button.disabled=true;
+status.textContent="Submitting appointment…";
+const dateValue=document.getElementById("appointment_date").value;
+const payload={
+patient_name:document.getElementById("patient_name").value.trim(),
+email:document.getElementById("email").value.trim(),
+doctor_id:Number(doctorSelect.value),
+appointment_date:dateValue.replace("T"," ")+(dateValue.length===16?":00":""),
+reason:document.getElementById("reason").value.trim()
+};
+try{
+const result=await api("/api/appointments",{
+method:"POST",
+body:JSON.stringify(payload)
+});
+status.textContent=`Appointment request submitted successfully.\n${JSON.stringify(result,null,2)}`;
+}catch(error){showError(status,error)}
+finally{button.disabled=false}
+});
+
+document.getElementById("lookupForm").addEventListener("submit",async event=>{
+event.preventDefault();
+const email=document.getElementById("lookupEmail").value.trim();
+const output=document.getElementById("appointments");
+output.textContent="Searching…";
+try{
+const rows=await api(`/api/appointments?email=${encodeURIComponent(email)}`);
+output.innerHTML="";
+if(!rows.length){
+output.textContent="No appointments found for this email.";
+return;
+}
+rows.forEach(item=>{
+const card=document.createElement("div");
+card.className="doctor";
+const details=document.createElement("div");
+details.textContent=`Appointment #${item.id} | ${item.status}\nDoctor ID: ${item.doctor_id}\nDate: ${item.appointment_date}\nReason: ${item.reason||"—"}`;
+card.appendChild(details);
+if(item.status==="booked"){
+const cancel=document.createElement("button");
+cancel.className="secondary";
+cancel.textContent="Cancel appointment";
+cancel.addEventListener("click",async()=>{
+cancel.disabled=true;
+try{
+await api(`/api/appointments/${item.id}/cancel`,{method:"PATCH",body:JSON.stringify({})});
+details.textContent+="\nCancellation submitted.";
+cancel.remove();
+}catch(error){
+details.textContent+=`\n${error.message}`;
+cancel.disabled=false;
+}
+});
+card.appendChild(cancel);
+}
+output.appendChild(card);
+});
+}catch(error){showError(output,error)}
+});
+
+const aiPanel=document.getElementById("apexAiPanel");
+const aiLauncher=document.getElementById("apexAiLauncher");
+const aiClose=document.getElementById("apexAiClose");
+const aiMessages=document.getElementById("apexAiMessages");
+const aiForm=document.getElementById("apexAiForm");
+const aiInput=document.getElementById("apexAiInput");
+const aiSend=document.getElementById("apexAiSend");
+
+function addAiMessage(text,type){
+const message=document.createElement("div");
+message.className=`apex-ai-message ${type}`;
+message.textContent=text;
+aiMessages.appendChild(message);
+aiMessages.scrollTop=aiMessages.scrollHeight;
+return message;
+}
+
+function openAiChat(){
+aiPanel.classList.add("open");
+aiPanel.setAttribute("aria-hidden","false");
+aiLauncher.setAttribute("aria-expanded","true");
+aiInput.focus();
+}
+
+function closeAiChat(){
+aiPanel.classList.remove("open");
+aiPanel.setAttribute("aria-hidden","true");
+aiLauncher.setAttribute("aria-expanded","false");
+aiLauncher.focus();
+}
+
+aiLauncher.addEventListener("click",openAiChat);
+aiClose.addEventListener("click",closeAiChat);
+
+aiForm.addEventListener("submit",async event=>{
+event.preventDefault();
+const message=aiInput.value.trim();
+if(!message||aiSend.disabled)return;
+addAiMessage(message,"user");
+aiInput.value="";
+aiSend.disabled=true;
+aiInput.disabled=true;
+const waiting=addAiMessage("Gemini is thinking…","bot");
+try{
+const result=await api("/ai/chat",{
+method:"POST",
+body:JSON.stringify({message})
+});
+waiting.textContent=result&&result.reply?result.reply:"The AI service responded, but no reply text was returned.";
+}catch(error){
+waiting.textContent=`Sorry, I couldn't reach the AI service. ${error.message}`;
+}finally{
+aiSend.disabled=false;
+aiInput.disabled=false;
+aiInput.focus();
+aiMessages.scrollTop=aiMessages.scrollHeight;
+}
+});
+
+loadCatalog();
+</script>
+</body>
+</html>
